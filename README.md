@@ -1,14 +1,14 @@
-# Sistema de Generación y Verificación de Constancias con QR
+# Generador y Verificador de Constancias con QR
 
-Este es un sistema híbrido (Escritorio + Cloud + Web) diseñado para automatizar la expedición de documentos oficiales (constancias administrativas) y proveer un mecanismo seguro y descentralizado de verificación en línea a través de códigos QR y firmas criptográficas SHA-256.
+¡Bienvenido! Este proyecto es un sistema híbrido diseñado para resolver un reto muy común: automatizar la creación de constancias oficiales y, al mismo tiempo, ofrecer un método sencillo y seguro para comprobar su validez en internet mediante códigos QR.
 
-Desarrollado originalmente como una solución funcional para agilizar procesos institucionales, este repositorio ha sido sanitizado y reestructurado como un modelo técnico para portafolio profesional.
+Originalmente nació como una solución práctica para agilizar trámites administrativos en una institución. Ahora, lo he reestructurado y documentado de forma clara para que sirva como una demostración técnica de cómo conectar herramientas de escritorio, servicios en la nube y desarrollo web en un flujo de trabajo unificado.
 
 ---
 
-## 🏛️ Arquitectura del Sistema
+## 🏛️ ¿Cómo funciona el sistema? (Arquitectura)
 
-El sistema se compone de tres capas integradas:
+Para entender cómo se conectan las piezas, podemos dividir el flujo en tres partes principales:
 
 ```mermaid
 graph TD
@@ -22,98 +22,76 @@ graph TD
     D -->|7. Valida Criptográficamente| E
 ```
 
-1. **Capa de Escritorio (Python / CustomTkinter):**
-   * Interfaz gráfica intuitiva que valida datos de solicitantes (nombre, identificación, tipo de trámite).
-   * Genera el documento Word (`.docx`) manipulando directamente su estructura XML comprimida (sin requerir dependencias pesadas como Microsoft Office instalado) y le incrusta una imagen QR de verificación.
-   * Lleva una base de datos local en formato **Excel (`.xlsx`)** utilizando `openpyxl`.
-   * Sincroniza datos en segundo plano hacia la nube de manera no bloqueante mediante subprocesos (`threading`).
+### 1. La aplicación de escritorio (Python y CustomTkinter)
+Es el punto de inicio para quien administra el sistema. A través de una interfaz visual muy intuitiva, se ingresan y validan los datos de la persona solicitante (como su nombre, identificación y trámite). Al presionar el botón de generación, la aplicación modifica directamente la estructura XML interna del documento Word (`.docx`). Esto permite incrustar de forma dinámica el código QR sin necesidad de que la computadora tenga instalado Microsoft Office. En segundo plano, para que el programa no se congele, los datos se registran en una hoja de Excel local y se envían de forma segura hacia la nube.
 
-2. **Capa de Base de Datos Cloud (Google Sheets + Apps Script):**
-   * Un script en JavaScript que actúa como una API REST sin servidor (`Serverless`).
-   * **Endpoint POST:** Recibe y registra las constancias emitidas por la aplicación de escritorio.
-   * **Endpoint GET:** Recibe consultas de validación en tiempo real y realiza auditorías de acceso.
+### 2. La base de datos en la nube (Google Sheets y Apps Script)
+En lugar de implementar un servidor complejo y costoso, decidí utilizar una hoja de cálculo en Google Sheets como base de datos en la nube. Un script en JavaScript (Google Apps Script) funciona como un puente o API. Este script se encarga de recibir los registros que envía la aplicación de escritorio y también atiende las peticiones de consulta que llegan cuando alguien escanea un código QR desde la web de verificación.
 
-3. **Capa de Validación Web (HTML5 / Vanilla JavaScript):**
-   * Una aplicación web estática (lista para ser desplegada en **GitHub Pages**).
-   * Lee los parámetros de la URL enviados desde el código QR, recopila de forma segura la huella digital del dispositivo para evitar abusos o raspado de datos (`device fingerprinting`), y consulta a la API de Apps Script.
+### 3. El verificador web (HTML5 y JavaScript)
+Es la cara pública para los usuarios finales. Cuando alguien escanea el código QR de un documento físico o digital, se abre una página web estática optimizada para dispositivos móviles (lista para hospedarse gratis en GitHub Pages). Esta web lee un token único de la URL y le pregunta al script en la nube si la constancia es auténtica, mostrando el resultado de forma limpia y transparente en segundos.
 
 ---
 
-## 🔒 Capa de Seguridad y Criptografía
+## Seguridad y prevención de falsificaciones
 
-Para garantizar que las constancias no sean falsificadas ni manipuladas después de su emisión, el sistema implementa tres niveles de seguridad:
+Para asegurar que las constancias no sean alteradas ni recreadas de forma fraudulenta, el sistema cuenta con medidas de seguridad discretas pero efectivas:
 
-1. **Firma Hash SHA-256 con Sal Secreta (SALT):**
-   * Al emitir el documento, el generador toma la identificación del solicitante, el correlativo del documento y un código de sal secreta (`PASS_MAESTRA`/`SALT`).
-   * Calcula un hash SHA-256 único y lo trunca a 16 caracteres hexadecimales.
-   * El código QR apunta al verificador web enviando la estructura: `?v=CORRELATIVO_TOKENHASH` (ej. `?v=150_A1B2C3D4E5F6G7H8`).
-
-2. **Validación en el Servidor (Apps Script):**
-   * El verificador web **nunca** expone los datos del solicitante directamente. Envía el token al Apps Script.
-   * El servidor busca el correlativo en Google Sheets, obtiene la identificación almacenada, y recalcula el hash usando la sal secreta alojada del lado del servidor.
-   * Si las firmas coinciden, el documento es válido. Esto previene que un atacante genere códigos QR válidos de manera independiente.
-
-3. **Políticas de Control:**
-   * **Vigencia Temporal:** Las constancias expiran automáticamente a los 90 días de emisión para proteger la privacidad del titular.
-   * **Rate Limiting:** Control de peticiones (máx 10 por minuto) por huella digital del dispositivo, protegiendo al sistema contra ataques de fuerza bruta.
-   * **Registro de Auditoría:** Cada escaneo (válido o fallido) registra la fecha, hora, resultado de la validación y datos técnicos del navegador para detectar anomalías.
+* **Firma única con sal secreta (SHA-256):** Al momento de crear el documento, se combinan los datos clave del solicitante con una palabra clave privada (`SALT`). Con esto se genera un hash único e imposible de falsificar de forma independiente.
+* **Validación segura del lado del servidor:** La página web nunca guarda los datos privados ni la clave secreta. Toda la validación matemática se realiza dentro de Google Apps Script en la nube, previniendo que un tercero malintencionado intente generar códigos válidos por su cuenta.
+* **Políticas de control y privacidad:** Para proteger la privacidad, las constancias caducan de forma automática a los 90 días. Adicionalmente, el sistema limita la cantidad de solicitudes que un mismo dispositivo puede hacer por minuto, guardando un registro de auditoría con detalles técnicos de cada escaneo para prevenir abusos o raspado de datos.
 
 ---
 
-## 🛠️ Stack Tecnológico
+## Tecnologías utilizadas
 
-* **Escritorio:** Python 3.10+, Tkinter / CustomTkinter, openpyxl, qrcode, Pillow.
-* **Backend Cloud:** Google Apps Script, JavaScript ES6.
-* **Frontend Web:** HTML5, Vanilla CSS3 (Glassmorphism), JavaScript (Fetch API, Canvas Fingerprinting).
-
----
-
-## 🚀 Guía de Despliegue paso a paso
-
-### Paso 1: Configurar la Base de Datos en Google Sheets
-1. Crea una hoja de cálculo nueva en Google Drive.
-2. Nombra la primera pestaña como `Constancias`.
-3. Ve a **Extensiones > Apps Script**.
-4. Pega el contenido del archivo [`ARCHIVOS DE IMPLEMENTACIÓN/PASO_1_google_apps_script.js`](file:///home/rileystrauss/Desktop/Sistema%20de%20constancias%20v5/ARCHIVOS%20DE%20IMPLEMENTACI%C3%93N/PASO_1_google_apps_script.js).
-5. Configura tus constantes:
-   * Cambia `SHEET_ID` por el ID de tu hoja de cálculo (encuéntralo en la URL de tu navegador).
-   * Modifica `SALT` por una frase de seguridad compleja y privada.
-6. Haz clic en **Implementar > Nueva implementación**. Selecciona **Aplicación web**.
-   * Ejecutar como: **Tú**.
-   * Quién tiene acceso: **Cualquiera**.
-7. Copia la **URL de la aplicación web** generada.
-
-### Paso 2: Configurar el Cliente de Escritorio
-1. Abre el archivo [`config.py`](file:///home/rileystrauss/Desktop/Sistema%20de%20constancias%20v5/config.py).
-2. Modifica las siguientes líneas:
-   * `PASS_MAESTRA`: Debe ser idéntica al `SALT` que pusiste en Apps Script.
-   * `APPS_SCRIPT_URL`: Pega la URL de la aplicación web de Google Apps Script.
-   * `DOMINIO_INSTITUCIONAL`: Pon la URL pública donde alojarás la web (ej. `https://tu-usuario.github.io/tu-repositorio`).
-
-### Paso 3: Configurar el Verificador Web (GitHub Pages)
-1. Abre el archivo [`ARCHIVOS DE IMPLEMENTACIÓN/index.html`](file:///home/rileystrauss/Desktop/Sistema%20de%20constancias%20v5/ARCHIVOS%20DE%20IMPLEMENTACI%C3%93N/index.html).
-2. Busca la variable `APPS_SCRIPT_URL` y reemplázala con la URL de tu Apps Script.
-3. Aloja este archivo `index.html` en la raíz de la rama `main` o `gh-pages` de tu repositorio de GitHub y activa GitHub Pages en la configuración.
+* **Aplicación de Escritorio:** Python 3.10 o superior, CustomTkinter para la interfaz gráfica, openpyxl para el manejo del archivo Excel local, qrcode y Pillow para la generación y maquetación de la imagen del código QR.
+* **Backend y Nube:** Google Apps Script con JavaScript moderno (ES6) para crear la lógica de la API de base de datos sin servidor.
+* **Frontend Web:** HTML5, CSS vanilla con efectos modernos de transparencia (estilo Glassmorphism), y JavaScript puro con APIs de autenticidad en el navegador.
 
 ---
 
-## 💻 Ejecución y Pruebas Locales
+## Guía de configuración paso a paso
 
-1. Asegúrate de tener Python instalado y los requerimientos del archivo `requirements.txt`:
+Poner en marcha este proyecto en tu propio entorno es muy sencillo. Solo debes seguir estos tres pasos:
+
+### Paso 1: Configurar Google Sheets y Apps Script
+1. Crea una nueva hoja de cálculo en tu cuenta de Google Drive y cambia el nombre de la primera pestaña a `Constancias`.
+2. Dirígete a **Extensiones > Apps Script** en el menú superior.
+3. Sustituye el editor de código con el contenido de [`PASO_1_google_apps_script.js`](file:///home/rileystrauss/Desktop/Sistema%20de%20constancias%20v5/ARCHIVOS%20DE%20IMPLEMENTACI%C3%93N/PASO_1_google_apps_script.js).
+4. Reemplaza `SHEET_ID` con la clave larga que aparece en la barra de direcciones de tu navegador y define una frase secreta fuerte en la constante `SALT`.
+5. Haz clic en **Implementar > Nueva implementación**. Selecciona **Aplicación web**, configúrala para ejecutarse bajo tu cuenta y pon la opción de acceso en **Cualquiera**. Copia la URL que te proporciona al finalizar.
+
+### Paso 2: Configurar el cliente de escritorio
+1. Abre el archivo de configuración [`config.py`](file:///home/rileystrauss/Desktop/Sistema%20de%20constancias%20v5/config.py).
+2. Edita los valores para adecuarlos a tu entorno:
+   * En `PASS_MAESTRA`, escribe la misma frase secreta (`SALT`) que usaste en el paso anterior.
+   * En `APPS_SCRIPT_URL`, pega la dirección que copiaste al implementar tu Apps Script.
+   * En `DOMINIO_INSTITUCIONAL`, coloca la dirección pública donde hospedarás tu validador web (por ejemplo, `https://tu-usuario.github.io/tu-repositorio`).
+
+### Paso 3: Configurar el verificador web
+1. Abre el archivo [`index.html`](file:///home/rileystrauss/Desktop/Sistema%20de%20constancias%20v5/ARCHIVOS%20DE%20IMPLEMENTACI%C3%93N/index.html).
+2. Busca la línea correspondiente a `APPS_SCRIPT_URL` y actualízala con el enlace de tu Apps Script.
+3. Sube el archivo a tu repositorio de GitHub y activa **GitHub Pages** en la configuración para que la página sea accesible de forma pública.
+
+---
+
+## 💻 Ejecución y pruebas locales
+
+1. Comienza instalando las dependencias del archivo `requirements.txt`:
    ```bash
    pip install -r requirements.txt
    ```
-2. Ejecuta el script de inicio o la app principal:
+2. Inicia la aplicación gráfica en tu computadora:
    ```bash
    python generacion_constancia.py
    ```
-3. Llena el formulario con datos simulados y haz clic en **Generar Constancia**.
-4. Revisa la carpeta `Constancias_Generadas/`. Encontrarás el documento `.docx` con el código QR incrustado de forma dinámica.
-5. Abre el archivo Excel `Registro de constancias 2026.xlsx` para verificar el registro del correlativo local.
+3. Rellena los campos con datos ficticios y presiona **Generar Constancia**.
+4. Abre la carpeta `Constancias_Generadas/` para ver el archivo Word creado con su código QR, y revisa el archivo de Excel `Registro de constancias 2026.xlsx` para validar el guardado local del trámite.
 
 ---
 
-## 👥 Créditos e Integridad
+## Créditos e Integridad
 
-* **Autor:** [ Riley Strauss / Aehorus ](https://www.linkedin.com/in/aehorus)
+* **Autor:** [ Angel Escobar / Aehorus ](https://www.linkedin.com/in/aehorus)
 * **Licencia:** MIT - Libre para uso educativo, portafolio y desarrollo técnico.

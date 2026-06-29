@@ -1,0 +1,6 @@
+import base64
+
+url_real = "https://script.google.com/macros/s/TU_NUEVO_ID/exec"
+clave_ofuscada = base64.b64encode(url_real.encode()).decode()
+
+print(f'Var _c = "{clave_ofuscada}";')
